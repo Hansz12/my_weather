@@ -1,0 +1,511 @@
+<html>
+<head>
+<title>main.dart</title>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+<style type="text/css">
+.s0 { color: #080808;}
+.s1 { color: #067d17;}
+.s2 { color: #0033b3;}
+.s3 { color: #1750eb;}
+.s4 { color: #8c8c8c; font-style: italic;}
+</style>
+</head>
+<body bgcolor="#ffffff">
+<table CELLSPACING=0 CELLPADDING=5 COLS=1 WIDTH="100%" BGCOLOR="#c0c0c0" >
+<tr><td><center>
+<font face="Arial, Helvetica" color="#000000">
+main.dart</font>
+</center></td></tr></table>
+<pre><span class="s0">import </span><span class="s1">'package:flutter/material.dart'</span><span class="s0">;</span>
+<span class="s0">import </span><span class="s1">'dart:convert'</span><span class="s0">;</span>
+<span class="s0">import </span><span class="s1">'package:http/http.dart' </span><span class="s0">as http;</span>
+<span class="s0">import </span><span class="s1">'package:intl/intl.dart'</span><span class="s0">;</span>
+
+<span class="s2">void </span><span class="s0">main() {</span>
+  <span class="s0">runApp(</span><span class="s2">const </span><span class="s0">WeatherApp());</span>
+<span class="s0">}</span>
+
+<span class="s2">class </span><span class="s0">WeatherApp </span><span class="s2">extends </span><span class="s0">StatelessWidget {</span>
+  <span class="s2">const </span><span class="s0">WeatherApp({</span><span class="s2">super</span><span class="s0">.key});</span>
+
+  <span class="s0">@override</span>
+  <span class="s0">Widget build(BuildContext context) {</span>
+    <span class="s2">return </span><span class="s0">MaterialApp(</span>
+      <span class="s0">debugShowCheckedModeBanner: </span><span class="s2">false</span><span class="s0">,</span>
+      <span class="s0">theme: ThemeData.dark(useMaterial3: </span><span class="s2">true</span><span class="s0">),</span>
+      <span class="s0">home: </span><span class="s2">const </span><span class="s0">WeatherHomePage(),</span>
+    <span class="s0">);</span>
+  <span class="s0">}</span>
+<span class="s0">}</span>
+
+<span class="s2">class </span><span class="s0">WeatherHomePage </span><span class="s2">extends </span><span class="s0">StatefulWidget {</span>
+  <span class="s2">const </span><span class="s0">WeatherHomePage({</span><span class="s2">super</span><span class="s0">.key});</span>
+
+  <span class="s0">@override</span>
+  <span class="s0">State&lt;WeatherHomePage&gt; createState() =&gt; _WeatherHomePageState();</span>
+<span class="s0">}</span>
+
+<span class="s2">class </span><span class="s0">_WeatherHomePageState </span><span class="s2">extends </span><span class="s0">State&lt;WeatherHomePage&gt; {</span>
+  <span class="s2">final </span><span class="s0">String apiKey = </span><span class="s1">&quot;399906d714be33d65983a95114beac56&quot;</span><span class="s0">;</span>
+  <span class="s2">final </span><span class="s0">TextEditingController _cityController =</span>
+  <span class="s0">TextEditingController(text: </span><span class="s1">&quot;Kuala Lumpur&quot;</span><span class="s0">);</span>
+
+  <span class="s0">bool isLoading = </span><span class="s2">false</span><span class="s0">;</span>
+
+  <span class="s0">String city = </span><span class="s1">&quot;&quot;</span><span class="s0">;</span>
+  <span class="s0">String condition = </span><span class="s1">&quot;&quot;</span><span class="s0">;</span>
+  <span class="s0">double temp = </span><span class="s3">0</span><span class="s0">;</span>
+  <span class="s0">int humidity = </span><span class="s3">0</span><span class="s0">;</span>
+  <span class="s0">double wind = </span><span class="s3">0</span><span class="s0">;</span>
+
+  <span class="s0">List&lt;Map&lt;String, dynamic&gt;&gt; dailyForecast = [];</span>
+  <span class="s0">List&lt;Map&lt;String, dynamic&gt;&gt; hourlyForecast = [];</span>
+
+  <span class="s0">@override</span>
+  <span class="s2">void </span><span class="s0">initState() {</span>
+    <span class="s2">super</span><span class="s0">.initState();</span>
+    <span class="s0">fetchWeather(</span><span class="s1">&quot;Kuala Lumpur&quot;</span><span class="s0">);</span>
+  <span class="s0">}</span>
+
+  <span class="s4">/* ================= ERROR ================= */</span>
+
+  <span class="s2">void </span><span class="s0">_error(String msg) {</span>
+    <span class="s0">setState(() =&gt; isLoading = </span><span class="s2">false</span><span class="s0">);</span>
+    <span class="s2">if </span><span class="s0">(!mounted) </span><span class="s2">return</span><span class="s0">;</span>
+    <span class="s0">ScaffoldMessenger.of(context)</span>
+        <span class="s0">.showSnackBar(SnackBar(content: Text(msg)));</span>
+  <span class="s0">}</span>
+
+  <span class="s4">/* ================= FETCH WEATHER ================= */</span>
+
+  <span class="s0">Future&lt;</span><span class="s2">void</span><span class="s0">&gt; fetchWeather(String cityName) async {</span>
+    <span class="s2">if </span><span class="s0">(cityName.trim().isEmpty) {</span>
+      <span class="s0">_error(</span><span class="s1">&quot;Please enter a city name&quot;</span><span class="s0">);</span>
+      <span class="s2">return</span><span class="s0">;</span>
+    <span class="s0">}</span>
+
+    <span class="s0">setState(() =&gt; isLoading = </span><span class="s2">true</span><span class="s0">);</span>
+
+    <span class="s2">final </span><span class="s0">currentUrl = Uri.parse(</span>
+        <span class="s1">&quot;https://api.openweathermap.org/data/2.5/weather?q=</span><span class="s0">$cityName</span><span class="s1">&amp;units=metric&amp;appid=</span><span class="s0">$apiKey</span><span class="s1">&quot;</span><span class="s0">);</span>
+    <span class="s2">final </span><span class="s0">forecastUrl = Uri.parse(</span>
+        <span class="s1">&quot;https://api.openweathermap.org/data/2.5/forecast?q=</span><span class="s0">$cityName</span><span class="s1">&amp;units=metric&amp;appid=</span><span class="s0">$apiKey</span><span class="s1">&quot;</span><span class="s0">);</span>
+
+    <span class="s2">try </span><span class="s0">{</span>
+      <span class="s2">final </span><span class="s0">currentRes = await http.get(currentUrl);</span>
+      <span class="s2">final </span><span class="s0">forecastRes = await http.get(forecastUrl);</span>
+
+      <span class="s2">if </span><span class="s0">(currentRes.statusCode == </span><span class="s3">200 </span><span class="s0">&amp;&amp; forecastRes.statusCode == </span><span class="s3">200</span><span class="s0">) {</span>
+        <span class="s2">final </span><span class="s0">currentData = jsonDecode(currentRes.body);</span>
+        <span class="s2">final </span><span class="s0">forecastData = jsonDecode(forecastRes.body);</span>
+
+        <span class="s0">setState(() {</span>
+          <span class="s0">city = currentData[</span><span class="s1">'name'</span><span class="s0">];</span>
+          <span class="s0">temp = (currentData[</span><span class="s1">'main'</span><span class="s0">][</span><span class="s1">'temp'</span><span class="s0">] as num).toDouble();</span>
+          <span class="s0">condition = currentData[</span><span class="s1">'weather'</span><span class="s0">][</span><span class="s3">0</span><span class="s0">][</span><span class="s1">'main'</span><span class="s0">];</span>
+          <span class="s0">humidity = (currentData[</span><span class="s1">'main'</span><span class="s0">][</span><span class="s1">'humidity'</span><span class="s0">] as num).toInt();</span>
+          <span class="s0">wind = (currentData[</span><span class="s1">'wind'</span><span class="s0">][</span><span class="s1">'speed'</span><span class="s0">] as num).toDouble();</span>
+
+          <span class="s0">dailyForecast = _extractDailyForecast(forecastData[</span><span class="s1">'list'</span><span class="s0">]);</span>
+          <span class="s0">hourlyForecast = _extractHourlyForecast(forecastData[</span><span class="s1">'list'</span><span class="s0">]);</span>
+          <span class="s0">isLoading = </span><span class="s2">false</span><span class="s0">;</span>
+        <span class="s0">});</span>
+      <span class="s0">} </span><span class="s2">else </span><span class="s0">{</span>
+        <span class="s0">_error(</span><span class="s1">&quot;City not found&quot;</span><span class="s0">);</span>
+      <span class="s0">}</span>
+    <span class="s0">} </span><span class="s2">catch </span><span class="s0">(_) {</span>
+      <span class="s0">_error(</span><span class="s1">&quot;Network error&quot;</span><span class="s0">);</span>
+    <span class="s0">}</span>
+  <span class="s0">}</span>
+
+  <span class="s4">/* ================= DAILY ================= */</span>
+
+  <span class="s0">List&lt;Map&lt;String, dynamic&gt;&gt; _extractDailyForecast(List list) {</span>
+    <span class="s2">final </span><span class="s0">Map&lt;String, Map&lt;String, dynamic&gt;&gt; days = {};</span>
+
+    <span class="s2">for </span><span class="s0">(</span><span class="s2">var </span><span class="s0">item </span><span class="s2">in </span><span class="s0">list) {</span>
+      <span class="s2">final </span><span class="s0">dt = DateTime.parse(item[</span><span class="s1">'dt_txt'</span><span class="s0">]);</span>
+      <span class="s2">final </span><span class="s0">key = DateFormat(</span><span class="s1">'yyyy-MM-dd'</span><span class="s0">).format(dt);</span>
+
+      <span class="s2">if </span><span class="s0">(!days.containsKey(key)) {</span>
+        <span class="s0">days[key] = {</span>
+          <span class="s1">'day'</span><span class="s0">: DateFormat(</span><span class="s1">'EEE'</span><span class="s0">).format(dt),</span>
+          <span class="s1">'temp'</span><span class="s0">: (item[</span><span class="s1">'main'</span><span class="s0">][</span><span class="s1">'temp'</span><span class="s0">] as num).toDouble(),</span>
+          <span class="s1">'condition'</span><span class="s0">: item[</span><span class="s1">'weather'</span><span class="s0">][</span><span class="s3">0</span><span class="s0">][</span><span class="s1">'main'</span><span class="s0">],</span>
+          <span class="s1">'humidity'</span><span class="s0">: (item[</span><span class="s1">'main'</span><span class="s0">][</span><span class="s1">'humidity'</span><span class="s0">] as num).toInt(),</span>
+          <span class="s1">'wind'</span><span class="s0">: (item[</span><span class="s1">'wind'</span><span class="s0">][</span><span class="s1">'speed'</span><span class="s0">] as num).toDouble(),</span>
+        <span class="s0">};</span>
+      <span class="s0">}</span>
+    <span class="s0">}</span>
+    <span class="s2">return </span><span class="s0">days.values.take(</span><span class="s3">7</span><span class="s0">).toList();</span>
+  <span class="s0">}</span>
+
+  <span class="s4">/* ================= HOURLY ================= */</span>
+
+  <span class="s0">List&lt;Map&lt;String, dynamic&gt;&gt; _extractHourlyForecast(List list) {</span>
+    <span class="s2">return </span><span class="s0">list.take(</span><span class="s3">8</span><span class="s0">).map((item) {</span>
+      <span class="s2">final </span><span class="s0">dt = DateTime.parse(item[</span><span class="s1">'dt_txt'</span><span class="s0">]);</span>
+      <span class="s2">return </span><span class="s0">{</span>
+        <span class="s1">'time'</span><span class="s0">: DateFormat(</span><span class="s1">'HH:mm'</span><span class="s0">).format(dt),</span>
+        <span class="s1">'temp'</span><span class="s0">: (item[</span><span class="s1">'main'</span><span class="s0">][</span><span class="s1">'temp'</span><span class="s0">] as num).toDouble(),</span>
+        <span class="s1">'condition'</span><span class="s0">: item[</span><span class="s1">'weather'</span><span class="s0">][</span><span class="s3">0</span><span class="s0">][</span><span class="s1">'main'</span><span class="s0">],</span>
+        <span class="s1">'humidity'</span><span class="s0">: (item[</span><span class="s1">'main'</span><span class="s0">][</span><span class="s1">'humidity'</span><span class="s0">] as num).toInt(),</span>
+        <span class="s1">'wind'</span><span class="s0">: (item[</span><span class="s1">'wind'</span><span class="s0">][</span><span class="s1">'speed'</span><span class="s0">] as num).toDouble(),</span>
+      <span class="s0">};</span>
+    <span class="s0">}).toList();</span>
+  <span class="s0">}</span>
+
+  <span class="s4">/* ================= ICON ================= */</span>
+
+  <span class="s0">IconData _icon(String cond) {</span>
+    <span class="s2">switch </span><span class="s0">(cond.toLowerCase()) {</span>
+      <span class="s2">case </span><span class="s1">&quot;rain&quot;</span><span class="s0">:</span>
+      <span class="s2">case </span><span class="s1">&quot;drizzle&quot;</span><span class="s0">:</span>
+        <span class="s2">return </span><span class="s0">Icons.cloudy_snowing;</span>
+      <span class="s2">case </span><span class="s1">&quot;thunderstorm&quot;</span><span class="s0">:</span>
+        <span class="s2">return </span><span class="s0">Icons.flash_on;</span>
+      <span class="s2">case </span><span class="s1">&quot;clouds&quot;</span><span class="s0">:</span>
+        <span class="s2">return </span><span class="s0">Icons.cloud;</span>
+      <span class="s2">case </span><span class="s1">&quot;clear&quot;</span><span class="s0">:</span>
+        <span class="s2">return </span><span class="s0">Icons.wb_sunny;</span>
+      <span class="s2">default</span><span class="s0">:</span>
+        <span class="s2">return </span><span class="s0">Icons.wb_cloudy;</span>
+    <span class="s0">}</span>
+  <span class="s0">}</span>
+
+  <span class="s4">/* ================= WEATHER ALERT ================= */</span>
+
+  <span class="s0">({String title, String message, IconData icon, Color color}) weatherAlert() {</span>
+    <span class="s2">final </span><span class="s0">c = condition.toLowerCase();</span>
+
+    <span class="s4">// 🚨 Severe Weather: Thunderstorm or Extreme Wind</span>
+    <span class="s2">if </span><span class="s0">(c.contains(</span><span class="s1">&quot;thunder&quot;</span><span class="s0">) || wind &gt;= </span><span class="s3">12</span><span class="s0">) {</span>
+      <span class="s2">return </span><span class="s0">(</span>
+      <span class="s0">title: </span><span class="s1">&quot;Severe Weather Alert&quot;</span><span class="s0">,</span>
+      <span class="s0">message:</span>
+      <span class="s1">&quot;Severe weather conditions detected. Stay indoors and avoid travel.&quot;</span><span class="s0">,</span>
+      <span class="s0">icon: Icons.warning_amber_rounded,</span>
+      <span class="s0">color: Colors.redAccent</span>
+      <span class="s0">);</span>
+    <span class="s0">}</span>
+
+    <span class="s4">// ⚠️ Heavy Rain + Strong Wind</span>
+    <span class="s2">if </span><span class="s0">(c.contains(</span><span class="s1">&quot;rain&quot;</span><span class="s0">) &amp;&amp; wind &gt;= </span><span class="s3">8</span><span class="s0">) {</span>
+      <span class="s2">return </span><span class="s0">(</span>
+      <span class="s0">title: </span><span class="s1">&quot;Travel Advisory&quot;</span><span class="s0">,</span>
+      <span class="s0">message:</span>
+      <span class="s1">&quot;Heavy rain with strong wind. Drive carefully and stay alert.&quot;</span><span class="s0">,</span>
+      <span class="s0">icon: Icons.directions_car,</span>
+      <span class="s0">color: Colors.orangeAccent</span>
+      <span class="s0">);</span>
+    <span class="s0">}</span>
+
+    <span class="s4">// 🌫 High Humidity + Warm Temperature</span>
+    <span class="s2">if </span><span class="s0">(humidity &gt;= </span><span class="s3">80 </span><span class="s0">&amp;&amp; temp &gt;= </span><span class="s3">30</span><span class="s0">) {</span>
+      <span class="s2">return </span><span class="s0">(</span>
+      <span class="s0">title: </span><span class="s1">&quot;Heat &amp; Humidity Advisory&quot;</span><span class="s0">,</span>
+      <span class="s0">message:</span>
+      <span class="s1">&quot;High humidity and temperature detected. Stay hydrated.&quot;</span><span class="s0">,</span>
+      <span class="s0">icon: Icons.thermostat,</span>
+      <span class="s0">color: Colors.deepOrangeAccent</span>
+      <span class="s0">);</span>
+    <span class="s0">}</span>
+
+    <span class="s4">// ❄️ Cold Temperature Warning</span>
+    <span class="s2">if </span><span class="s0">(temp &lt;= </span><span class="s3">10</span><span class="s0">) {</span>
+      <span class="s2">return </span><span class="s0">(</span>
+      <span class="s0">title: </span><span class="s1">&quot;Cold Weather Advisory&quot;</span><span class="s0">,</span>
+      <span class="s0">message:</span>
+      <span class="s1">&quot;Low temperature detected. Wear warm clothing.&quot;</span><span class="s0">,</span>
+      <span class="s0">icon: Icons.ac_unit,</span>
+      <span class="s0">color: Colors.lightBlueAccent</span>
+      <span class="s0">);</span>
+    <span class="s0">}</span>
+
+    <span class="s4">// ✅ Normal / Stable Weather</span>
+    <span class="s2">return </span><span class="s0">(</span>
+    <span class="s0">title: </span><span class="s1">&quot;Weather Status&quot;</span><span class="s0">,</span>
+    <span class="s0">message: </span><span class="s1">&quot;Weather conditions are stable today.&quot;</span><span class="s0">,</span>
+    <span class="s0">icon: Icons.verified,</span>
+    <span class="s0">color: Colors.greenAccent</span>
+    <span class="s0">);</span>
+  <span class="s0">}</span>
+
+
+  <span class="s4">/* ================= HERO CARD ================= */</span>
+
+  <span class="s0">Widget _heroCard() {</span>
+    <span class="s2">return </span><span class="s0">Container(</span>
+      <span class="s0">width: double.infinity,</span>
+      <span class="s0">padding: </span><span class="s2">const </span><span class="s0">EdgeInsets.all(</span><span class="s3">20</span><span class="s0">),</span>
+      <span class="s0">decoration: BoxDecoration(</span>
+        <span class="s0">borderRadius: BorderRadius.circular(</span><span class="s3">22</span><span class="s0">),</span>
+        <span class="s0">gradient: </span><span class="s2">const </span><span class="s0">LinearGradient(</span>
+          <span class="s0">colors: [Color(</span><span class="s3">0xFF2E6CF6</span><span class="s0">), Color(</span><span class="s3">0xFF4FA3FF</span><span class="s0">)],</span>
+        <span class="s0">),</span>
+      <span class="s0">),</span>
+      <span class="s0">child: Row(</span>
+        <span class="s0">mainAxisAlignment: MainAxisAlignment.spaceBetween,</span>
+        <span class="s0">children: [</span>
+          <span class="s0">Column(crossAxisAlignment: CrossAxisAlignment.start, children: [</span>
+            <span class="s0">Text(city,</span>
+                <span class="s0">style: </span><span class="s2">const </span><span class="s0">TextStyle(</span>
+                    <span class="s0">fontSize: </span><span class="s3">18</span><span class="s0">,</span>
+                    <span class="s0">fontWeight: FontWeight.bold,</span>
+                    <span class="s0">color: Colors.white)),</span>
+            <span class="s2">const </span><span class="s0">SizedBox(height: </span><span class="s3">6</span><span class="s0">),</span>
+            <span class="s0">Text(</span><span class="s1">&quot;</span><span class="s0">${temp.toStringAsFixed(</span><span class="s3">1</span><span class="s0">)}</span><span class="s1">°C&quot;</span><span class="s0">,</span>
+                <span class="s0">style: </span><span class="s2">const </span><span class="s0">TextStyle(</span>
+                    <span class="s0">fontSize: </span><span class="s3">42</span><span class="s0">,</span>
+                    <span class="s0">fontWeight: FontWeight.bold,</span>
+                    <span class="s0">color: Colors.white)),</span>
+            <span class="s0">Text(condition,</span>
+                <span class="s0">style: </span><span class="s2">const </span><span class="s0">TextStyle(color: Colors.white70)),</span>
+            <span class="s2">const </span><span class="s0">SizedBox(height: </span><span class="s3">6</span><span class="s0">),</span>
+            <span class="s0">Text(</span>
+              <span class="s1">&quot;Humidity </span><span class="s0">$humidity</span><span class="s1">% • Wind </span><span class="s0">${wind.toStringAsFixed(</span><span class="s3">1</span><span class="s0">)} </span><span class="s1">m/s&quot;</span><span class="s0">,</span>
+              <span class="s0">style: </span><span class="s2">const </span><span class="s0">TextStyle(</span>
+                  <span class="s0">color: Colors.white70, fontSize: </span><span class="s3">12</span><span class="s0">),</span>
+            <span class="s0">),</span>
+          <span class="s0">]),</span>
+          <span class="s0">Icon(_icon(condition), size: </span><span class="s3">70</span><span class="s0">, color: Colors.white),</span>
+        <span class="s0">],</span>
+      <span class="s0">),</span>
+    <span class="s0">);</span>
+  <span class="s0">}</span>
+
+  <span class="s4">/* ================= DETAIL MODAL ================= */</span>
+
+  <span class="s2">void </span><span class="s0">_showDetail(String title, Map&lt;String, dynamic&gt; data) {</span>
+    <span class="s0">showModalBottomSheet(</span>
+      <span class="s0">context: context,</span>
+      <span class="s0">backgroundColor: Colors.black87,</span>
+      <span class="s0">shape: </span><span class="s2">const </span><span class="s0">RoundedRectangleBorder(</span>
+          <span class="s0">borderRadius: BorderRadius.vertical(top: Radius.circular(</span><span class="s3">25</span><span class="s0">))),</span>
+      <span class="s0">builder: (_) =&gt; Padding(</span>
+        <span class="s0">padding: </span><span class="s2">const </span><span class="s0">EdgeInsets.all(</span><span class="s3">20</span><span class="s0">),</span>
+        <span class="s0">child: Column(mainAxisSize: MainAxisSize.min, children: [</span>
+          <span class="s0">Text(title,</span>
+              <span class="s0">style:</span>
+              <span class="s2">const </span><span class="s0">TextStyle(fontSize: </span><span class="s3">22</span><span class="s0">, fontWeight: FontWeight.bold)),</span>
+          <span class="s2">const </span><span class="s0">SizedBox(height: </span><span class="s3">10</span><span class="s0">),</span>
+          <span class="s0">Icon(_icon(data[</span><span class="s1">'condition'</span><span class="s0">]), size: </span><span class="s3">60</span><span class="s0">),</span>
+          <span class="s0">Text(</span><span class="s1">&quot;</span><span class="s0">${data[</span><span class="s1">'temp'</span><span class="s0">]}</span><span class="s1">°C&quot;</span><span class="s0">,</span>
+              <span class="s0">style:</span>
+              <span class="s2">const </span><span class="s0">TextStyle(fontSize: </span><span class="s3">40</span><span class="s0">, fontWeight: FontWeight.bold)),</span>
+          <span class="s0">Text(</span><span class="s1">&quot;Humidity: </span><span class="s0">${data[</span><span class="s1">'humidity'</span><span class="s0">]}</span><span class="s1">%&quot;</span><span class="s0">),</span>
+          <span class="s0">Text(</span><span class="s1">&quot;Wind: </span><span class="s0">${data[</span><span class="s1">'wind'</span><span class="s0">]} </span><span class="s1">m/s&quot;</span><span class="s0">),</span>
+        <span class="s0">]),</span>
+      <span class="s0">),</span>
+    <span class="s0">);</span>
+  <span class="s0">}</span>
+
+  <span class="s4">/* ================= TEMP TREND ================= */</span>
+
+  <span class="s0">Widget _temperatureTrend() {</span>
+    <span class="s2">if </span><span class="s0">(dailyForecast.isEmpty) </span><span class="s2">return const </span><span class="s0">SizedBox();</span>
+
+    <span class="s2">final </span><span class="s0">temps =</span>
+    <span class="s0">dailyForecast.map((e) =&gt; e[</span><span class="s1">'temp'</span><span class="s0">] as double).toList();</span>
+
+    <span class="s2">final </span><span class="s0">minTemp = temps.reduce((a, b) =&gt; a &lt; b ? a : b);</span>
+    <span class="s2">final </span><span class="s0">maxTemp = temps.reduce((a, b) =&gt; a &gt; b ? a : b);</span>
+
+    <span class="s2">return </span><span class="s0">Row(</span>
+      <span class="s0">mainAxisAlignment: MainAxisAlignment.spaceBetween,</span>
+      <span class="s0">crossAxisAlignment: CrossAxisAlignment.end,</span>
+      <span class="s0">children: dailyForecast.map((day) {</span>
+        <span class="s2">final </span><span class="s0">t = day[</span><span class="s1">'temp'</span><span class="s0">] as double;</span>
+
+        <span class="s4">// Normalize value (0.2 min so bar never disappear)</span>
+        <span class="s2">final </span><span class="s0">normalized =</span>
+            <span class="s0">(t - minTemp) / ((maxTemp - minTemp) == </span><span class="s3">0 </span><span class="s0">? </span><span class="s3">1 </span><span class="s0">: (maxTemp - minTemp));</span>
+        <span class="s2">final </span><span class="s0">barHeight = </span><span class="s3">30 </span><span class="s0">+ (normalized * </span><span class="s3">90</span><span class="s0">); </span><span class="s4">// min 30, max 120</span>
+
+        <span class="s2">return </span><span class="s0">Expanded(</span>
+          <span class="s0">child: Column(</span>
+            <span class="s0">mainAxisAlignment: MainAxisAlignment.end,</span>
+            <span class="s0">children: [</span>
+              <span class="s0">Text(</span>
+                <span class="s1">&quot;</span><span class="s0">${t.toStringAsFixed(</span><span class="s3">0</span><span class="s0">)}</span><span class="s1">°&quot;</span><span class="s0">,</span>
+                <span class="s0">style: </span><span class="s2">const </span><span class="s0">TextStyle(</span>
+                  <span class="s0">fontSize: </span><span class="s3">11</span><span class="s0">,</span>
+                  <span class="s0">fontWeight: FontWeight.w600,</span>
+                  <span class="s0">color: Colors.white70,</span>
+                <span class="s0">),</span>
+              <span class="s0">),</span>
+              <span class="s2">const </span><span class="s0">SizedBox(height: </span><span class="s3">6</span><span class="s0">),</span>
+              <span class="s0">Container(</span>
+                <span class="s0">height: barHeight,</span>
+                <span class="s0">width: </span><span class="s3">14</span><span class="s0">,</span>
+                <span class="s0">decoration: BoxDecoration(</span>
+                  <span class="s0">gradient: </span><span class="s2">const </span><span class="s0">LinearGradient(</span>
+                    <span class="s0">begin: Alignment.bottomCenter,</span>
+                    <span class="s0">end: Alignment.topCenter,</span>
+                    <span class="s0">colors: [</span>
+                      <span class="s0">Color(</span><span class="s3">0xFF4FA3FF</span><span class="s0">),</span>
+                      <span class="s0">Color(</span><span class="s3">0xFF2E6CF6</span><span class="s0">),</span>
+                    <span class="s0">],</span>
+                  <span class="s0">),</span>
+                  <span class="s0">borderRadius: BorderRadius.circular(</span><span class="s3">8</span><span class="s0">),</span>
+                <span class="s0">),</span>
+              <span class="s0">),</span>
+              <span class="s2">const </span><span class="s0">SizedBox(height: </span><span class="s3">8</span><span class="s0">),</span>
+              <span class="s0">Text(</span>
+                <span class="s0">day[</span><span class="s1">'day'</span><span class="s0">],</span>
+                <span class="s0">style: </span><span class="s2">const </span><span class="s0">TextStyle(</span>
+                  <span class="s0">fontSize: </span><span class="s3">11</span><span class="s0">,</span>
+                  <span class="s0">color: Colors.white60,</span>
+                <span class="s0">),</span>
+              <span class="s0">),</span>
+            <span class="s0">],</span>
+          <span class="s0">),</span>
+        <span class="s0">);</span>
+      <span class="s0">}).toList(),</span>
+    <span class="s0">);</span>
+  <span class="s0">}</span>
+
+
+
+  <span class="s4">/* ================= UI ================= */</span>
+
+  <span class="s0">@override</span>
+  <span class="s0">Widget build(BuildContext context) {</span>
+    <span class="s2">final </span><span class="s0">alert = weatherAlert();</span>
+
+    <span class="s2">return </span><span class="s0">Scaffold(</span>
+      <span class="s0">backgroundColor: </span><span class="s2">const </span><span class="s0">Color(</span><span class="s3">0xFF0B1220</span><span class="s0">),</span>
+      <span class="s0">body: SafeArea(</span>
+        <span class="s0">child: SingleChildScrollView(</span>
+          <span class="s0">padding: </span><span class="s2">const </span><span class="s0">EdgeInsets.fromLTRB(</span><span class="s3">20</span><span class="s0">, </span><span class="s3">20</span><span class="s0">, </span><span class="s3">20</span><span class="s0">, </span><span class="s3">140</span><span class="s0">),</span>
+          <span class="s0">child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [</span>
+            <span class="s0">TextField(</span>
+              <span class="s0">controller: _cityController,</span>
+              <span class="s0">onSubmitted: fetchWeather,</span>
+              <span class="s0">decoration: </span><span class="s2">const </span><span class="s0">InputDecoration(</span>
+                <span class="s0">hintText: </span><span class="s1">&quot;Search city&quot;</span><span class="s0">,</span>
+                <span class="s0">prefixIcon: Icon(Icons.search),</span>
+              <span class="s0">),</span>
+            <span class="s0">),</span>
+            <span class="s2">const </span><span class="s0">SizedBox(height: </span><span class="s3">20</span><span class="s0">),</span>
+
+            <span class="s2">if </span><span class="s0">(isLoading)</span>
+              <span class="s2">const </span><span class="s0">Center(child: CircularProgressIndicator())</span>
+            <span class="s2">else </span><span class="s0">...[</span>
+              <span class="s0">_heroCard(),</span>
+              <span class="s2">const </span><span class="s0">SizedBox(height: </span><span class="s3">14</span><span class="s0">),</span>
+
+              <span class="s0">Container(</span>
+                <span class="s0">padding: </span><span class="s2">const </span><span class="s0">EdgeInsets.all(</span><span class="s3">14</span><span class="s0">),</span>
+                <span class="s0">decoration: BoxDecoration(</span>
+                  <span class="s0">color: alert.color.withValues(alpha: </span><span class="s3">0.15</span><span class="s0">),</span>
+                  <span class="s0">borderRadius: BorderRadius.circular(</span><span class="s3">16</span><span class="s0">),</span>
+                <span class="s0">),</span>
+                <span class="s0">child: Row(children: [</span>
+                  <span class="s0">Icon(alert.icon, color: alert.color),</span>
+                  <span class="s2">const </span><span class="s0">SizedBox(width: </span><span class="s3">10</span><span class="s0">),</span>
+                  <span class="s0">Expanded(</span>
+                      <span class="s0">child: Column(</span>
+                          <span class="s0">crossAxisAlignment: CrossAxisAlignment.start,</span>
+                          <span class="s0">children: [</span>
+                            <span class="s0">Text(alert.title,</span>
+                                <span class="s0">style: TextStyle(</span>
+                                    <span class="s0">fontWeight: FontWeight.bold,</span>
+                                    <span class="s0">color: alert.color)),</span>
+                            <span class="s0">Text(alert.message,</span>
+                                <span class="s0">style: </span><span class="s2">const </span><span class="s0">TextStyle(fontSize: </span><span class="s3">13</span><span class="s0">)),</span>
+                          <span class="s0">]))</span>
+                <span class="s0">]),</span>
+              <span class="s0">),</span>
+
+              <span class="s2">const </span><span class="s0">SizedBox(height: </span><span class="s3">25</span><span class="s0">),</span>
+
+              <span class="s2">const </span><span class="s0">Text(</span><span class="s1">&quot;Hourly Forecast&quot;</span><span class="s0">,</span>
+                  <span class="s0">style:</span>
+                  <span class="s0">TextStyle(fontSize: </span><span class="s3">18</span><span class="s0">, fontWeight: FontWeight.bold)),</span>
+              <span class="s2">const </span><span class="s0">SizedBox(height: </span><span class="s3">10</span><span class="s0">),</span>
+
+              <span class="s0">SizedBox(</span>
+                <span class="s0">height: </span><span class="s3">110</span><span class="s0">,</span>
+                <span class="s0">child: ListView.builder(</span>
+                  <span class="s0">scrollDirection: Axis.horizontal,</span>
+                  <span class="s0">itemCount: hourlyForecast.length,</span>
+                  <span class="s0">itemBuilder: (_, i) {</span>
+                    <span class="s2">final </span><span class="s0">h = hourlyForecast[i];</span>
+                    <span class="s2">return </span><span class="s0">GestureDetector(</span>
+                      <span class="s0">onTap: () =&gt; _showDetail(</span><span class="s1">&quot;Hour </span><span class="s0">${h[</span><span class="s1">'time'</span><span class="s0">]}</span><span class="s1">&quot;</span><span class="s0">, h),</span>
+                      <span class="s0">child: Container(</span>
+                        <span class="s0">width: </span><span class="s3">80</span><span class="s0">,</span>
+                        <span class="s0">margin: </span><span class="s2">const </span><span class="s0">EdgeInsets.only(right: </span><span class="s3">12</span><span class="s0">),</span>
+                        <span class="s0">decoration: BoxDecoration(</span>
+                          <span class="s0">color: Colors.white10,</span>
+                          <span class="s0">borderRadius: BorderRadius.circular(</span><span class="s3">18</span><span class="s0">),</span>
+                        <span class="s0">),</span>
+                        <span class="s0">child: Column(</span>
+                            <span class="s0">mainAxisAlignment: MainAxisAlignment.center,</span>
+                            <span class="s0">children: [</span>
+                              <span class="s0">Text(h[</span><span class="s1">'time'</span><span class="s0">]),</span>
+                              <span class="s0">Icon(_icon(h[</span><span class="s1">'condition'</span><span class="s0">])),</span>
+                              <span class="s0">Text(</span><span class="s1">&quot;</span><span class="s0">${h[</span><span class="s1">'temp'</span><span class="s0">].toStringAsFixed(</span><span class="s3">0</span><span class="s0">)}</span><span class="s1">°&quot;</span><span class="s0">),</span>
+                            <span class="s0">]),</span>
+                      <span class="s0">),</span>
+                    <span class="s0">);</span>
+                  <span class="s0">},</span>
+                <span class="s0">),</span>
+              <span class="s0">),</span>
+
+              <span class="s2">const </span><span class="s0">SizedBox(height: </span><span class="s3">30</span><span class="s0">),</span>
+
+              <span class="s2">const </span><span class="s0">Text(</span><span class="s1">&quot;7-Day Forecast&quot;</span><span class="s0">,</span>
+                  <span class="s0">style:</span>
+                  <span class="s0">TextStyle(fontSize: </span><span class="s3">18</span><span class="s0">, fontWeight: FontWeight.bold)),</span>
+              <span class="s2">const </span><span class="s0">SizedBox(height: </span><span class="s3">10</span><span class="s0">),</span>
+
+              <span class="s0">SizedBox(</span>
+                <span class="s0">height: </span><span class="s3">120</span><span class="s0">,</span>
+                <span class="s0">child: ListView.builder(</span>
+                  <span class="s0">scrollDirection: Axis.horizontal,</span>
+                  <span class="s0">itemCount: dailyForecast.length,</span>
+                  <span class="s0">itemBuilder: (_, i) {</span>
+                    <span class="s2">final </span><span class="s0">d = dailyForecast[i];</span>
+                    <span class="s2">return </span><span class="s0">GestureDetector(</span>
+                      <span class="s0">onTap: () =&gt; _showDetail(d[</span><span class="s1">'day'</span><span class="s0">], d),</span>
+                      <span class="s0">child: Container(</span>
+                        <span class="s0">width: </span><span class="s3">90</span><span class="s0">,</span>
+                        <span class="s0">margin: </span><span class="s2">const </span><span class="s0">EdgeInsets.only(right: </span><span class="s3">12</span><span class="s0">),</span>
+                        <span class="s0">decoration: BoxDecoration(</span>
+                          <span class="s0">color: Colors.white10,</span>
+                          <span class="s0">borderRadius: BorderRadius.circular(</span><span class="s3">20</span><span class="s0">),</span>
+                        <span class="s0">),</span>
+                        <span class="s0">child: Column(</span>
+                            <span class="s0">mainAxisAlignment: MainAxisAlignment.center,</span>
+                            <span class="s0">children: [</span>
+                              <span class="s0">Text(d[</span><span class="s1">'day'</span><span class="s0">]),</span>
+                              <span class="s0">Icon(_icon(d[</span><span class="s1">'condition'</span><span class="s0">]),</span>
+                                  <span class="s0">color: Colors.blueAccent),</span>
+                              <span class="s0">Text(</span>
+                                  <span class="s1">&quot;</span><span class="s0">${(d[</span><span class="s1">'temp'</span><span class="s0">] as double).toStringAsFixed(</span><span class="s3">0</span><span class="s0">)}</span><span class="s1">°&quot;</span><span class="s0">),</span>
+                            <span class="s0">]),</span>
+                      <span class="s0">),</span>
+                    <span class="s0">);</span>
+                  <span class="s0">},</span>
+                <span class="s0">),</span>
+              <span class="s0">),</span>
+
+              <span class="s2">const </span><span class="s0">SizedBox(height: </span><span class="s3">30</span><span class="s0">),</span>
+
+              <span class="s2">const </span><span class="s0">Text(</span><span class="s1">&quot;Temperature Trend&quot;</span><span class="s0">,</span>
+                  <span class="s0">style:</span>
+                  <span class="s0">TextStyle(fontSize: </span><span class="s3">18</span><span class="s0">, fontWeight: FontWeight.bold)),</span>
+              <span class="s2">const </span><span class="s0">SizedBox(height: </span><span class="s3">15</span><span class="s0">),</span>
+              <span class="s0">SizedBox(height: </span><span class="s3">190</span><span class="s0">, child: _temperatureTrend()),</span>
+            <span class="s0">]</span>
+          <span class="s0">]),</span>
+        <span class="s0">),</span>
+      <span class="s0">),</span>
+    <span class="s0">);</span>
+  <span class="s0">}</span>
+<span class="s0">}</span>
+</pre>
+</body>
+</html>
